@@ -1,1 +1,1 @@
-# pymatgen-analysis-spinlattice
+# pymatgen-spinlattice
