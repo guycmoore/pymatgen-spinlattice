@@ -21,7 +21,7 @@ from pymatgen.io.cif import CifWriter
 
 from TB2J.io_exchange import SpinIO
 
-from utils import *
+from common_utils import *
 
 __author__ = "Guy C. Moore"
 __version__ = "0.0"
