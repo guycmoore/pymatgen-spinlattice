@@ -9,7 +9,6 @@ from scipy import linalg
 from scipy import sparse
 from scipy.sparse import csr_matrix, coo_matrix
 
-import sparseqr
 import random
 
 from pymatgen.core import Structure, Lattice, Element
