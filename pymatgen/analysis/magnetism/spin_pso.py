@@ -17,8 +17,6 @@ __email__ = "gmoore@lbl.gov"
 __status__ = "Development"
 __date__ = "March 2021"
 
-MODULE_DIR = os.path.dirname(os.path.abspath(__file__))
-
 class OptimizerPSO:
     """
     Class for performing particle swarm optimization (both conventional cartesian PSO, as well as SpinPSO)

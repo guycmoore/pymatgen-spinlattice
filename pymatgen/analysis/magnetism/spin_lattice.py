@@ -30,9 +30,6 @@ __email__ = "gmoore@lbl.gov"
 __status__ = "Development"
 __date__ = "March 2021"
 
-MODULE_DIR = os.path.dirname(os.path.abspath(__file__))
-
-
 class SpinDisplaceBondDirectionProjected:
     """
     Class to fit DFT energies and forces to spin-lattice (symmetric bond-direction projected) Hamiltonian

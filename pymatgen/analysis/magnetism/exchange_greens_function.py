@@ -21,8 +21,6 @@ __email__ = "gmoore@lbl.gov"
 __status__ = "Development"
 __date__ = "March 2021"
 
-MODULE_DIR = os.path.dirname(os.path.abspath(__file__))
-
 class Wannier90win(dict, MSONable):
     """
     A class (heavily based on pymatgen's Incar class) for generating a light-weight
