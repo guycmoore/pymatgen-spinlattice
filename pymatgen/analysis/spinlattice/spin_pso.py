@@ -24,10 +24,10 @@ class OptimizerPSO:
 
     def __init__(self, pot_energy_surface, num_agent, positions_init, pos_dicts, velocities_init, nspindim=3):
         """
-        Potential energy surface and the swarm are initialized.
+        Initializes the potential energy surface and the swarm.
 
         Args:
-            pot_energy_surface (_type_): Potential energy surface to minimize over.
+            pot_energy_surface (callable): Potential energy surface to minimize over.
             num_agent (int): Number of agents in the swarm.
             positions_init (list): Initial positions of agents on potential energy surface.
             pos_dicts (list): Position descriptor dictionaries (as list), 
@@ -40,16 +40,17 @@ class OptimizerPSO:
         self.swarm = Swarm(num_agent, positions_init, pos_dicts, velocities_init, nspindim)
 
     def optimize(self, fit_history, pos_history, save_pos=False, savefreq=1, max_iter=100, dt=1.0, mass=1.0):
-        """_summary_
+        """
+        Perform particle swarm optimization.
 
         Args:
             fit_history (list): List of the swarm's previous "best" fitnesses (lowest energies).
             pos_history (list): List of the previous positions of all agents in the swarm.
-            save_pos (bool, optional): _description_. Defaults to False.
-            savefreq (int, optional): _description_. Defaults to 1.
-            max_iter (int, optional): _description_. Defaults to 100.
-            dt (float, optional): _description_. Defaults to 1.0.
-            mass (float, optional): _description_. Defaults to 1.0.
+            save_pos (bool, optional): Whether to save positions during optimization. Defaults to False.
+            savefreq (int, optional): Frequency of saving positions. Defaults to 1.
+            max_iter (int, optional): Maximum number of iterations. Defaults to 100.
+            dt (float, optional): Time step for updating positions. Defaults to 1.0.
+            mass (float, optional): Mass of the agents. Defaults to 1.0.
         """
         for n in range(max_iter):
             self.swarm.update_fitnesses(self.pes)
@@ -62,17 +63,19 @@ class OptimizerPSO:
     def optimize_gcpso(
         self, fit_history, pos_history, grad_history, save_pos=False, savefreq=1, max_iter=100, dt=1.0, mass=1.0, gcpso_type="grad",
     ):
-        """_summary_
+        """
+        Perform gradient-based particle swarm optimization (GCPSO).
 
         Args:
-            fit_history (_type_): _description_
-            pos_history (_type_): _description_
-            grad_history (_type_): _description_
-            save_pos (bool, optional): _description_. Defaults to False.
-            savefreq (int, optional): _description_. Defaults to 1.
-            max_iter (int, optional): _description_. Defaults to 100.
-            dt (float, optional): _description_. Defaults to 1.0.
-            mass (float, optional): _description_. Defaults to 1.0.
+            fit_history (list): List of the swarm's previous "best" fitnesses (lowest energies).
+            pos_history (list): List of the previous positions of all agents in the swarm.
+            grad_history (list): List of the gradients of all agents in the swarm.
+            save_pos (bool, optional): Whether to save positions during optimization. Defaults to False.
+            savefreq (int, optional): Frequency of saving positions. Defaults to 1.
+            max_iter (int, optional): Maximum number of iterations. Defaults to 100.
+            dt (float, optional): Time step for updating positions. Defaults to 1.0.
+            mass (float, optional): Mass of the agents. Defaults to 1.0.
+            gcpso_type (str, optional): Type of GCPSO ("grad" or "random"). Defaults to "grad".
         """
         for n in range(max_iter):
             # ########################################
@@ -102,25 +105,26 @@ class Swarm:
         rho=1.0, rho_lim=16.0, rho_scale=0.5,
         num_failure=0, num_success=0, failure_lim=3, success_lim=3,
     ):
-        """_summary_
+        """
+        Initializes the swarm of agents.
 
         Args:
-            num_agent (_type_): _description_
-            positions_init (_type_, optional): _description_. Defaults to None.
-            pos_dicts (_type_, optional): _description_. Defaults to None.
-            velocities_init (_type_, optional): _description_. Defaults to None.
-            nspindim (int, optional): _description_. Defaults to 3.
-            agents_in (_type_, optional): _description_. Defaults to None.
-            fit_best (_type_, optional): _description_. Defaults to None.
-            pos_best (_type_, optional): _description_. Defaults to None.
-            index_best (int, optional): _description_. Defaults to -1.
-            rho (float, optional): _description_. Defaults to 1.0.
-            rho_lim (float, optional): _description_. Defaults to 16.0.
-            rho_scale (float, optional): _description_. Defaults to 0.5.
-            num_failure (int, optional): _description_. Defaults to 0.
-            num_success (int, optional): _description_. Defaults to 0.
-            failure_lim (int, optional): _description_. Defaults to 3.
-            success_lim (int, optional): _description_. Defaults to 3.
+            num_agent (int): Number of agents in the swarm.
+            positions_init (list, optional): Initial positions of agents. Defaults to None.
+            pos_dicts (list, optional): Position descriptor dictionaries. Defaults to None.
+            velocities_init (list, optional): Initial velocities of agents. Defaults to None.
+            nspindim (int, optional): Dimensionality of spins. Defaults to 3.
+            agents_in (list, optional): List of existing agents. Defaults to None.
+            fit_best (list, optional): Best fitness value. Defaults to None.
+            pos_best (list, optional): Best position. Defaults to None.
+            index_best (int, optional): Index of the best agent. Defaults to -1.
+            rho (float, optional): Scaling factor for GCPSO. Defaults to 1.0.
+            rho_lim (float, optional): Maximum value of rho. Defaults to 16.0.
+            rho_scale (float, optional): Scaling factor for rho. Defaults to 0.5.
+            num_failure (int, optional): Number of failures. Defaults to 0.
+            num_success (int, optional): Number of successes. Defaults to 0.
+            failure_lim (int, optional): Failure limit. Defaults to 3.
+            success_lim (int, optional): Success limit. Defaults to 3.
         """
         if not positions_init:
             positions_init = []
@@ -155,10 +159,11 @@ class Swarm:
                 )
 
     def update_fitnesses(self, fits_new):
-        """_summary_
+        """
+        Update the fitnesses of the agents.
 
         Args:
-            fits_new (_type_): _description_
+            fits_new (list): List of new fitness values.
         """
         for i in range(self.num_agent):
             self.agents[i].update_fitness(fits_new[i], self.fit_best, self.pos_best)
@@ -169,11 +174,12 @@ class Swarm:
                 self.pos_best = self.agents[i].get_position()
 
     def update_fitnesses_gcpso(self, fits_new, pos_new=None):
-        """_summary_
+        """
+        Update the fitnesses of the agents for GCPSO.
 
         Args:
-            fits_new (_type_): _description_
-            pos_new (_type_, optional): _description_. Defaults to None.
+            fits_new (list): List of new fitness values.
+            pos_new (list, optional): List of new positions. Defaults to None.
         """
         fit_best_old = [float("inf")]
         fit_best_old[0] = self.fit_best[0]
@@ -211,26 +217,24 @@ class Swarm:
     #         print()
 
     def compute_velocities(self, gamma=0.5, lam=1.0, dt=1.0, mass=1.0):
-        """_summary_
+        """
+        Compute the velocities of the agents.
 
         Args:
-            gamma (float, optional): _description_. Defaults to 0.5.
-            lam (float, optional): _description_. Defaults to 1.0.
-            dt (float, optional): _description_. Defaults to 1.0.
-            mass (float, optional): _description_. Defaults to 1.0.
+            gamma (float, optional): Inertial weight. Defaults to 0.5.
+            lam (float, optional): Cognitive weight. Defaults to 1.0.
+            dt (float, optional): Time step. Defaults to 1.0.
+            mass (float, optional): Mass of the agents. Defaults to 1.0.
         """
         for i in range(num_agent):
             self.agents[i].compute_vel(self.pos_best, is_best=False, gamma=gamma, lam=lam, dt=dt, mass=mass)
 
     def compute_velocities_gcpso(self, grads_new, gamma=0.5, lam=1.0, dt=1.0, mass=1.0, gcpso_type="grad"):
-        """_summary_
+        """
+        Update the positions of the agents.
 
         Args:
-            grads_new (_type_): _description_
-            gamma (float, optional): _description_. Defaults to 0.5.
-            lam (float, optional): _description_. Defaults to 1.0.
-            dt (float, optional): _description_. Defaults to 1.0.
-            mass (float, optional): _description_. Defaults to 1.0.
+            dt (float, optional): Time step. Defaults to 1.0.
         """
         for i in range(self.num_agent):
             if i == self.index_best:
@@ -248,35 +252,39 @@ class Swarm:
                 self.agents[i].compute_vel(self.pos_best, is_best=False, gamma=gamma, lam=lam, dt=dt, mass=mass)
 
     def update_positions(self, dt=1.0):
-        """_summary_
+        """
+        Update the positions of the agents.
 
         Args:
-            dt (float, optional): _description_. Defaults to 1.0.
+            dt (float, optional): Time step. Defaults to 1.0.
         """
         for i in range(self.num_agent):
             self.agents[i].update_position(dt=dt)
 
     def get_positions(self):
-        """_summary_
+        """
+        Get the positions of the agents.
 
         Returns:
-            _type_: _description_
+            list: List of positions.
         """
         return [self.agents[i].get_position() for i in range(self.num_agent)]
 
     def get_pos_best(self):
-        """_summary_
+        """
+        Get the best position.
 
         Returns:
-            _type_: _description_
+            list: Best position.
         """
         return self.pos_best
 
     def as_dict(self):
-        """_summary_
+        """
+        Convert the swarm to a dictionary.
 
         Returns:
-            dict: _description_
+            dict: Dictionary representation of the swarm.
         """
         swarm_dict = {}
 
@@ -311,14 +319,15 @@ class Swarm:
 
     @classmethod
     def from_dict(Swarm, d):
-        """_summary_
+        """
+        Create a swarm from a dictionary.
 
         Args:
-            Swarm (_type_): _description_
-            d (_type_): _description_
+            Swarm (Swarm): Swarm class.
+            d (dict): Dictionary representation of the swarm.
 
         Returns:
-            _type_: _description_
+            Swarm: Swarm object.
         """
         agents = []
         for i in range(len(d["agents"])):
@@ -347,20 +356,21 @@ class Agent:
         w_inertial=0.5, w_cognitive=1.0, w_social=2.0,
         fit=float("inf"), fit_best=float("inf"), pos_best=None,
     ):
-        """_summary_
+        """
+        Initializes an agent.
 
         Args:
-            pos_init (_type_): _description_
-            pos_dicts (_type_): _description_
-            vel_init (_type_): _description_
-            force_init (_type_, optional): _description_. Defaults to None.
-            nspindim (int, optional): _description_. Defaults to 3.
-            w_inertial (float, optional): _description_. Defaults to 0.5.
-            w_cognitive (float, optional): _description_. Defaults to 1.0.
-            w_social (float, optional): _description_. Defaults to 2.0.
-            fit (_type_, optional): _description_. Defaults to float("inf").
-            fit_best (_type_, optional): _description_. Defaults to float("inf").
-            pos_best (_type_, optional): _description_. Defaults to None.
+            pos_init (list): Initial position of the agent.
+            pos_dicts (list): Position descriptor dictionaries.
+            vel_init (list): Initial velocity of the agent.
+            force_init (list, optional): Initial force on the agent. Defaults to None.
+            nspindim (int, optional): Dimensionality of spins. Defaults to 3.
+            w_inertial (float, optional): Inertial weight. Defaults to 0.5.
+            w_cognitive (float, optional): Cognitive weight. Defaults to 1.0.
+            w_social (float, optional): Social weight. Defaults to 2.0.
+            fit (float, optional): Fitness value. Defaults to float("inf").
+            fit_best (float, optional): Best fitness value. Defaults to float("inf").
+            pos_best (list, optional): Best position. Defaults to None.
         """
 
         self.nquant = len(pos_init)
@@ -388,20 +398,22 @@ class Agent:
         self.w_social = w_social
 
     def overwrite_position(self, pos_update):
-        """_summary_
+        """
+        Overwrite the position of the agent.
 
         Args:
-            pos_update (_type_): _description_
+            pos_update (list): New position.
         """
         self.pos = dyn_copy(pos_update)
 
     def update_fitness(self, fit_new, fit_best_g, pos_best_g):
-        """_summary_
+        """
+        Update the fitness of the agent.
 
         Args:
-            fit_new (_type_): _description_
-            fit_best_g (_type_): _description_
-            pos_best_g (_type_): _description_
+            fit_new (float): New fitness value.
+            fit_best_g (list): Best fitness value globally.
+            pos_best_g (list): Best position globally.
         """
         self.fit = fit_new
 
@@ -417,14 +429,15 @@ class Agent:
         #     pos_best_g = dyn_copy(self.pos_best)
 
     def compute_force(self, pos_best_g, mass=1.0):
-        """_summary_
+        """
+        Compute the force on the agent.
 
         Args:
-            pos_best_g (_type_): _description_
-            mass (float, optional): _description_. Defaults to 1.0.
+            pos_best_g (list): Best position globally.
+            mass (float, optional): Mass of the agent. Defaults to 1.0.
 
         Raises:
-            ValueError: _description_
+            ValueError: If the position type is invalid.
         """
         for i in range(self.nquant):
             if self.pos_dicts[i]["type"] == "cartesian":
@@ -466,20 +479,21 @@ class Agent:
 
 
     def compute_forcebest(self, pos_best_g, grad, rho=1.0, mass=1.0, gcpso_type="grad"):
-        """_summary_
+        """
+        Compute the force on the best agent using GCPSO.
 
-        Note: this function should be performed AFTER compute_force() - adds to previous calculated force
+        Note: This function should be performed AFTER compute_force() - adds to previously calculated force.
 
         Args:
-            pos_best_g (_type_): _description_
-            grad (_type_): _description_
-            rho (float, optional): _description_. Defaults to 1.0.
-            mass (float, optional): _description_. Defaults to 1.0.
-            gcpso_type (str, optional): _description_. Defaults to "grad".
+            pos_best_g (list): Best position globally.
+            grad (list): Gradient at the current position.
+            rho (float, optional): Scaling factor for GCPSO. Defaults to 1.0.
+            mass (float, optional): Mass of the agent. Defaults to 1.0.
+            gcpso_type (str, optional): Type of GCPSO ("grad" or "random"). Defaults to "grad".
 
         Raises:
-            ValueError: _description_
-            ValueError: _description_
+            ValueError: If the GCPSO type is invalid.
+            ValueError: If the PSO dynamic type is invalid.
         """
         for i in range(self.nquant):
             if self.pos_dicts[i]["type"] == "spin":
@@ -499,18 +513,19 @@ class Agent:
                 raise ValueError("Invalid PSO dynamic type.")
 
     def compute_vel(self, pos_best_g, is_best=False, dt=1.0, mass=1.0, gamma=0.5, lam=1.0):
-        """_summary_
+        """
+        Compute the velocity of the agent.
 
         Args:
-            pos_best_g (_type_): _description_
-            is_best (bool, optional): _description_. Defaults to False.
-            dt (float, optional): _description_. Defaults to 1.0.
-            mass (float, optional): _description_. Defaults to 1.0.
-            gamma (float, optional): _description_. Defaults to 0.5.
-            lam (float, optional): _description_. Defaults to 1.0.
+            pos_best_g (list): Best position globally.
+            is_best (bool, optional): Whether the agent is the best. Defaults to False.
+            dt (float, optional): Time step. Defaults to 1.0.
+            mass (float, optional): Mass of the agent. Defaults to 1.0.
+            gamma (float, optional): Inertial weight. Defaults to 0.5.
+            lam (float, optional): Cognitive weight. Defaults to 1.0.
 
         Raises:
-            ValueError: _description_
+            ValueError: If the PSO dynamic type is invalid.
         """
         for i in range(self.nquant):
             if self.pos_dicts[i]["type"] == "cartesian":
@@ -535,35 +550,39 @@ class Agent:
                 raise ValueError("Invalid SpinPSO dynamic type.")
 
     def update_position(self, dt=1.0):
-        """_summary_
+        """
+        Update the position of the agent.
 
         Args:
-            dt (float, optional): _description_. Defaults to 1.0.
+            dt (float, optional): Time step. Defaults to 1.0.
         """
         for i in range(self.nquant):
             self.pos[i] = self.pos[i] + dt * self.vel[i]
 
     def get_position(self):
-        """_summary_
+        """
+        Get the current position of the agent.
 
         Returns:
-            _type_: _description_
+            list: Current position of the agent.
         """
         return dyn_copy(self.pos)
 
     def get_fitness(self):
-        """_summary_
+        """
+        Get the current fitness of the agent.
 
         Returns:
-            _type_: _description_
+            float: Current fitness of the agent.
         """
         return self.fit
 
     def as_dict(self):
-        """_summary_
+        """
+        Convert the agent to a dictionary.
 
         Returns:
-            _type_: _description_
+            dict: Dictionary representation of the agent.
         """
         agent_dict = {}
 
@@ -601,14 +620,15 @@ class Agent:
 
     @classmethod
     def from_dict(Agent, d):
-        """_summary_
+        """
+        Create an agent from a dictionary.
 
         Args:
-            Agent (Agent): _description_
-            d (dict): _description_
+            Agent (Agent): Agent class.
+            d (dict): Dictionary representation of the agent.
 
         Returns:
-            Agent: _description_
+            Agent: Agent object.
         """
         return Agent(
             pos_init=dyn_toarray(d["dyn"]["position"]),
@@ -628,21 +648,23 @@ class Agent:
 ##############################################################
 # Example potential energy surfaces
 
-
 # consistent with: https://arxiv.org/pdf/2009.01910.pdf
 class HeisenbergModelPES:
-    """_summary_
     """
+    Class representing a Heisenberg model potential energy surface (PES).
+    """
+
     def __init__(self, j_ex_mats, k_anis, uvecs_anis, h_vec, num_spin, nspindim=3):
-        """_summary_
+        """
+        Initialize the Heisenberg model PES.
 
         Args:
-            j_ex_mats (_type_): _description_
-            k_anis (_type_): _description_
-            uvecs_anis (_type_): _description_
-            h_vec (_type_): _description_
-            num_spin (_type_): _description_
-            nspindim (int, optional): _description_. Defaults to 3.
+            j_ex_mats (list): Exchange interaction matrices.
+            k_anis (list): Anisotropy constants.
+            uvecs_anis (list): Anisotropy direction unit vectors.
+            h_vec (list): Applied magnetic field vector.
+            num_spin (int): Number of spins.
+            nspindim (int, optional): Dimensionality of spins. Defaults to 3.
         """
         self.nspindim = nspindim
 
@@ -654,13 +676,14 @@ class HeisenbergModelPES:
         self.h_vec = h_vec
 
     def evaluate_energy(self, magmoms):
-        """_summary_
+        """
+        Evaluate the energy of the system for a given set of magnetic moments.
 
         Args:
-            magmoms (_type_): _description_
+            magmoms (list): List of magnetic moments.
 
         Returns:
-            _type_: _description_
+            float: Energy of the system.
         """
         energy = 0.0
         for i in range(self.num_spin):
@@ -677,13 +700,14 @@ class HeisenbergModelPES:
         return energy
 
     def compute_gradient(self, magmoms):
-        """_summary_
+        """
+        Compute the gradient of the energy with respect to the magnetic moments.
 
         Args:
-            magmoms (_type_): _description_
+            magmoms (list): List of magnetic moments.
 
         Returns:
-            _type_: _description_
+            list: Gradient of the energy.
         """
         grads = [0.0 * m for m in magmoms]
 
@@ -713,15 +737,16 @@ class HeisenbergModelPES:
         return grads
 
 def get_random_spins(num_spin, spin_magnitudes=[], nspindim=3):
-    """_summary_
+    """
+    Generate random spin configurations.
 
     Args:
-        num_spin (_type_): _description_
-        spin_magnitudes (list, optional): _description_. Defaults to [].
-        nspindim (int, optional): _description_. Defaults to 3.
+        num_spin (int): Number of spins.
+        spin_magnitudes (list, optional): List of spin magnitudes. Defaults to [].
+        nspindim (int, optional): Dimensionality of spins. Defaults to 3.
 
     Returns:
-        _type_: _description_
+        list: List of random spin configurations.
     """
     magmoms = []
     for i in range(num_spin):
@@ -736,16 +761,17 @@ def get_random_spins(num_spin, spin_magnitudes=[], nspindim=3):
     return magmoms
 
 def get_random_rotated_spins(num_spin, magmoms_in, theta_sigma, nspindim=3):
-    """_summary_
+    """
+    Generate random rotated spin configurations.
 
     Args:
-        num_spin (_type_): _description_
-        magmoms_in (_type_): _description_
-        theta_sigma (_type_): _description_
-        nspindim (int, optional): _description_. Defaults to 3.
+        num_spin (int): Number of spins.
+        magmoms_in (list): List of initial magnetic moments.
+        theta_sigma (float): Standard deviation of the rotation angle.
+        nspindim (int, optional): Dimensionality of spins. Defaults to 3.
 
     Returns:
-        _type_: _description_
+        list: List of random rotated spin configurations.
     """
     magmoms = []
     for i in range(num_spin):
@@ -770,37 +796,40 @@ def get_random_rotated_spins(num_spin, magmoms_in, theta_sigma, nspindim=3):
     return magmoms
 
 def dyn_copy(la):
-    """_summary_
+    """
+    Deep copy a list of arrays.
 
     Args:
-        la (_type_): _description_
+        la (list): List of arrays.
 
     Returns:
-        _type_: _description_
+        list: Deep copy of the list of arrays.
     """
     lb = [a.copy() for a in la]
     return lb
 
 def dyn_toarray(la):
-    """_summary_
+    """
+    Convert a list of lists to a list of arrays.
 
     Args:
-        la (_type_): _description_
+        la (list): List of lists.
 
     Returns:
-        _type_: _description_
+        list: List of arrays.
     """
     lb = [a if isinstance(a, np.ndarray) else np.array(a) for a in la]
     return lb
 
 def dyn_tolist(la):
-    """_summary_
+    """
+    Convert a list of arrays to a list of lists.
 
     Args:
-        la (_type_): _description_
+        la (list): List of arrays.
 
     Returns:
-        _type_: _description_
+        list: List of lists.
     """
     lb = [a if isinstance(a, list) else a.tolist() for a in la]
     return lb

@@ -1,4 +1,14 @@
 """
+This module provides classes and functions for obtaining spin-lattice models from first-principles calculations,
+namely using Wannier90 to obtain MLWFs and derived Hamiltonians from TB2J using single-particle Green's function approach.
+
+Classes:
+    Wannier90win: A class for generating Wannier90 input files using orbital-like projections of valence shell.
+
+Functions:
+    get_valence_projected_dos(): Extracts the valence projected density of states (DOS) from a complete DOS object.
+    get_dis_windows(): Determines the disentanglement windows for given energy and density arrays.
+    analyze_pdos_for_disentangle(): Analyzes the projected density of states (PDOS) for disentanglement using a Vasprun object.
 """
 
 import os
@@ -28,11 +38,12 @@ class Wannier90win(dict, MSONable):
     """
 
     def __init__(self, params: Dict[str, Any] = None, structure: Structure = None):
-        """_summary_
+        """
+        Initializes the Wannier90win object.
 
         Args:
-            params (Dict[str, Any], optional): _description_. Defaults to None.
-            structure (Structure, optional): _description_. Defaults to None.
+            params (Dict[str, Any], optional): Dictionary of parameters for Wannier90 input file. Defaults to None.
+            structure (Structure, optional): Pymatgen Structure object. Defaults to None.
         """
         super().__init__()
 
@@ -43,12 +54,11 @@ class Wannier90win(dict, MSONable):
             self.structure = structure.copy()
 
     def get_lines_for_projections(self):
-        """_summary_
-
-        Orbital-like valence projections
+        """
+        Generates the lines for orbital-like valence projections.
 
         Returns:
-            _type_: _description_
+            List[str]: List of strings representing the projections.
         """
 
         num_projections = 0
@@ -78,10 +88,11 @@ class Wannier90win(dict, MSONable):
         return lines
 
     def get_string(self) -> str:
-        """_summary_
+        """
+        Generates the complete Wannier90 input file as a string.
 
         Returns:
-            str: _description_
+            str: String representation of the Wannier90 input file.
         """
 
         lines_proj = self.get_lines_for_projections()
@@ -102,13 +113,14 @@ class Wannier90win(dict, MSONable):
 
 
 def get_valence_projected_dos(cdos):
-    """_summary_
+    """
+    Extracts the valence projected density of states (DOS) from a complete DOS object.
 
     Args:
-        cdos (_type_): _description_
+        cdos (CompleteDos): Complete DOS object from a VASP calculation.
 
     Returns:
-        _type_: _description_
+        Dict[str, Dos]: Dictionary of projected DOS for each element and orbital type.
     """
     ang_mom_dict = {"s": 0, "p": 1, "d": 2, "f": 3}
 
@@ -125,17 +137,18 @@ def get_valence_projected_dos(cdos):
 
 
 def get_dis_windows(energies, rho_sum, rho_tot, min_frac=0.25, rho_tot_tol=1.0e-2):
-    """_summary_
+    """
+    Determines the disentanglement windows for given energy and density arrays.
 
     Args:
-        energies (_type_): _description_
-        rho_sum (_type_): _description_
-        rho_tot (_type_): _description_
-        min_frac (float, optional): _description_. Defaults to 0.25.
-        rho_tot_tol (float, optional): _description_. Defaults to 1.0e-2.
+        energies (np.ndarray): Array of energy values.
+        rho_sum (np.ndarray): Array of summed densities.
+        rho_tot (np.ndarray): Array of total densities.
+        min_frac (float, optional): Minimum fraction for disentanglement. Defaults to 0.25.
+        rho_tot_tol (float, optional): Tolerance for total density. Defaults to 1.0e-2.
 
     Returns:
-        _type_: _description_
+        Tuple[float, float]: Minimum and maximum energy values for the disentanglement window.
     """
     rho_rel = np.divide(rho_sum, rho_tot, out=np.zeros_like(rho_tot), where=(rho_tot != 0))
 
@@ -178,10 +191,11 @@ def get_dis_windows(energies, rho_sum, rho_tot, min_frac=0.25, rho_tot_tol=1.0e-
 
 
 def analyze_pdos_for_disentangle(vasprun):
-    """_summary_
+    """
+    Analyzes the projected density of states (PDOS) for disentanglement using a Vasprun object.
 
     Args:
-        vasprun (_type_): _description_
+        vasprun (Vasprun): Vasprun object from a VASP calculation.
     """
     smearing = 0.0
 
