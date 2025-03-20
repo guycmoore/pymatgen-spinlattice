@@ -1,6 +1,6 @@
 # pymatgen-spinlattice
 
-This package provides tools for analyzing spin-lattice interactions using Wannier90 projections and density of states (DOS) calculations. It is an add-on for pymatgen, leveraging its capabilities to handle structures and electronic structure data.
+This package provides tools for analyzing spin-lattice interactions using Wannier90 projections, density of states (DOS) calculations, and particle swarm optimization (PSO). It also includes functionality for fitting DFT energies and forces to spin-lattice Hamiltonians using symmetric bond-direction projections. It is an add-on for pymatgen, leveraging its capabilities to handle structures and electronic structure data.
 
 ## Features
 
