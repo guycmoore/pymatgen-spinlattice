@@ -8,7 +8,6 @@ import scipy as sp
 from scipy import linalg
 from scipy import sparse
 from scipy.sparse import csr_matrix, coo_matrix
-
 import random
 
 from pymatgen.core import Structure, Lattice, Element
@@ -28,6 +27,17 @@ __status__ = "Development"
 __date__ = "March 2021"
 
 def get_random_spins(num_spin, spin_magnitudes=[], nspindim=3):
+    """
+    Generate random spin configurations.
+
+    Args:
+        num_spin (int): Number of spins.
+        spin_magnitudes (list, optional): List of spin magnitudes. Defaults to [].
+        nspindim (int, optional): Dimensionality of spins. Defaults to 3.
+
+    Returns:
+        list: List of random spin configurations.
+    """
     magmoms = []
     for i in range(num_spin):
         m = np.zeros([nspindim])
@@ -41,6 +51,18 @@ def get_random_spins(num_spin, spin_magnitudes=[], nspindim=3):
     return magmoms
 
 def get_random_rotated_spins(num_spin, magmoms_in, theta_sigma, nspindim=3):
+    """
+    Generate random rotated spin configurations.
+
+    Args:
+        num_spin (int): Number of spins.
+        magmoms_in (list): List of initial magnetic moments.
+        theta_sigma (float): Standard deviation of the rotation angle.
+        nspindim (int, optional): Dimensionality of spins. Defaults to 3.
+
+    Returns:
+        list: List of random rotated spin configurations.
+    """
     magmoms = []
     for i in range(num_spin):
         uvec = np.zeros([nspindim])
@@ -51,7 +73,7 @@ def get_random_rotated_spins(num_spin, magmoms_in, theta_sigma, nspindim=3):
                 uvec[:] = np.random.normal(0.0, 1.0, [nspindim])
             uvec[:] = np.cross(uvec, magmoms_in[i])
             uvec[:] = uvec[:] / npla.norm(uvec)
-            # Rodrigues rotation formula
+            # https://en.wikipedia.org/wiki/Rodrigues%27_rotation_formula
             k_mat = np.array([
                 [0.0,-uvec[2],uvec[1]],
                 [uvec[2],0.0,-uvec[0]],
@@ -382,3 +404,43 @@ def get_adj_matrices(struct, nx_super):
     a_adj_super_coo = sp.sparse.coo_matrix((vals, (rows, cols)), shape=(num_site_super, num_site_super))
 
     return a_adj_tri, a_adj_tri_super, a_adj_super, a_adj_super_coo
+
+
+def dyn_copy(la):
+    """
+    Deep copy a list of arrays.
+
+    Args:
+        la (list): List of arrays.
+
+    Returns:
+        list: Deep copy of the list of arrays.
+    """
+    lb = [a.copy() for a in la]
+    return lb
+
+def dyn_toarray(la):
+    """
+    Convert a list of lists to a list of arrays.
+
+    Args:
+        la (list): List of lists.
+
+    Returns:
+        list: List of arrays.
+    """
+    lb = [a if isinstance(a, np.ndarray) else np.array(a) for a in la]
+    return lb
+
+def dyn_tolist(la):
+    """
+    Convert a list of arrays to a list of lists.
+
+    Args:
+        la (list): List of arrays.
+
+    Returns:
+        list: List of lists.
+    """
+    lb = [a if isinstance(a, list) else a.tolist() for a in la]
+    return lb
