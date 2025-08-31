@@ -7,7 +7,7 @@ This package provides tools for analyzing spin-lattice interactions using Wannie
 `spin_pso`
 * Perform particle swarm optimization (PSO) and gradient-based PSO (GCPSO) for spin-lattice models.
 
-`exchange_greens_function`
+`magn_force_thm`
 * Generate Wannier90 input files using orbital-like projections of valence shell.
 * Extract valence projected density of states (DOS) from a complete DOS object.
 * Determine disentanglement windows for given energy and density arrays.
