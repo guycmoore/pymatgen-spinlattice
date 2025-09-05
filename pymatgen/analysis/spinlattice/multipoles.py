@@ -1,7 +1,7 @@
-##
-# Multipole expansion calculations
-# Author: Guy C. Moore (with sympy help from LLMs - Claude & ChatGPT)
-##
+"""
+Multipole expansion calculations
+Author: Guy C. Moore (with sympy help from LLMs - Claude & ChatGPT)
+"""
 
 import sympy as sp
 from sympy.physics.wigner import wigner_3j

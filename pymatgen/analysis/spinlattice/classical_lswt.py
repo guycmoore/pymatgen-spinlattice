@@ -1,7 +1,7 @@
-##
-# Classical LSWT (Linear Spin Wave Theory) calculations
-# Author: Guy C. Moore
-##
+"""
+Classical LSWT (Linear Spin Wave Theory) calculations
+Author: Guy C. Moore
+"""
 
 import numpy as np
 import numpy.linalg as npla
