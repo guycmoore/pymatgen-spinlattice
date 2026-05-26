@@ -2,6 +2,11 @@
 Spin-displacement Hamiltonians
 """
 
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Dict, Iterable, Optional, Tuple, Any
+
 import numpy as np
 
 __author__ = "Guy C. Moore"
@@ -11,14 +16,305 @@ __email__ = "gmoore@lbl.gov"
 __status__ = "Development"
 __date__ = "March 2021"
 
+
 #######################
 # Spin only
 #######################
 
+
+def _as_vec3(x: Any, *, name: str) -> np.ndarray:
+    arr = np.asarray(x, dtype=float).reshape(3,)
+    return arr
+
+
+def _as_mat3(x: Any, *, name: str) -> np.ndarray:
+    arr = np.asarray(x, dtype=float).reshape(3, 3)
+    return arr
+
+
+def _dmi_matrix_from_d_vec(d_vec: np.ndarray) -> np.ndarray:
+    """
+    Build the 3x3 antisymmetric DMI matrix consistent with Eq. (B2)-style convention:
+        J_dmi =
+        [[ 0,   D^z, -D^y],
+         [-D^z, 0,    D^x],
+         [ D^y, -D^x, 0  ]]
+    such that s_i^T J_dmi s_j = D · (s_i x s_j) .
+    """
+    dx, dy, dz = d_vec
+    return np.array(
+        [
+            [0.0, dz, -dy],
+            [-dz, 0.0, dx],
+            [dy, -dx, 0.0],
+        ],
+        dtype=float,
+    )
+
+
+@dataclass(frozen=True)
+class interaction_term:
+    """
+    A single pair interaction contribution for the generalized 3x3 exchange matrix.
+
+    Units:
+      - energies: meV
+      - r_vec_microns: microns
+
+    Provide either:
+      (a) j_matrix_mev directly, OR
+      (b) (j_iso_mev, j_ani_mev, d_vec_mev) components.
+    """
+    i: int
+    j: int
+    r_vec_microns: np.ndarray
+
+    j_matrix_mev: Optional[np.ndarray] = None
+    j_iso_mev: Optional[float] = None
+    j_ani_mev: Optional[np.ndarray] = None
+    d_vec_mev: Optional[np.ndarray] = None
+
+    def __post_init__(self) -> None:
+        if self.j_matrix_mev is None:
+            missing = []
+            if self.j_iso_mev is None:
+                missing.append("j_iso_mev")
+            if self.j_ani_mev is None:
+                missing.append("j_ani_mev")
+            if self.d_vec_mev is None:
+                missing.append("d_vec_mev")
+            if missing:
+                raise ValueError(f"interaction_term requires j_matrix_mev or all components; missing {missing}")
+
+        if self.j_matrix_mev is not None:
+            mat = _as_mat3(self.j_matrix_mev, name="j_matrix_mev")
+            object.__setattr__(self, "j_matrix_mev", mat)
+
+        object.__setattr__(self, "r_vec_microns", _as_vec3(self.r_vec_microns, name="r_vec_microns"))
+
+        if self.j_ani_mev is not None and self.j_matrix_mev is None:
+            object.__setattr__(self, "j_ani_mev", _as_mat3(self.j_ani_mev, name="j_ani_mev"))
+
+        if self.d_vec_mev is not None and self.j_matrix_mev is None:
+            object.__setattr__(self, "d_vec_mev", _as_vec3(self.d_vec_mev, name="d_vec_mev"))
+
+
+class generalized_hamiltonian_sia_coarse_grainer:
+    """
+    Generalized Hamiltonian:
+        H = -(1/2) * sum_{i,j, R} s_i^T J_{ij}(R) s_j
+    where TB2J-style input provides i!=j bonds (no i=j exchange terms),
+    and SIA is injected into i=j, R=0 via:
+        J_{ii}(0) += 2 k_i u_i u_i^T
+
+    Coarse-grained micromagnetic terms returned (assuming a single ferromagnetic order parameter m(r)
+    shared by all sublattices, i.e. s_i(r) ≈ m(r)):
+      - exchange stiffness tensor A (4th-rank in spin space vs gradient directions)
+      - DMI tensor D (3x3: D[alpha, beta])
+      - anisotropy tensor kappa (3x3: energy density = m^T kappa m)
+
+    Notes on conventions:
+      - energies in meV
+      - r_vec in microns
+      - returned tensors have units:
+          A:   meV / microns
+          D:   meV / microns^2
+          kappa: meV / microns^3
+      - sums are performed over the interactions exactly as provided in `interactions`.
+        If your input already includes both (i,j,R) and (j,i,-R), keep symmetrize_pairs=False.
+        If it only includes one direction, set symmetrize_pairs=True.
+    """
+
+    def __init__(
+        self,
+        n_sublattices: int,
+        interactions: Iterable[interaction_term],
+        sia_k_mev: np.ndarray,
+        sia_uvec: np.ndarray,
+        primitive_cell_volume_microns3: float,
+        *,
+        r_round_decimals: int = 12,
+        symmetrize_pairs: bool = False,
+    ) -> None:
+        self.n_sublattices = int(n_sublattices)
+        self.primitive_cell_volume_microns3 = float(primitive_cell_volume_microns3)
+        if self.primitive_cell_volume_microns3 <= 0:
+            raise ValueError("primitive_cell_volume_microns3 must be > 0")
+
+        self.r_round_decimals = int(r_round_decimals)
+        self.symmetrize_pairs = bool(symmetrize_pairs)
+
+        sia_k_mev = np.asarray(sia_k_mev, dtype=float).reshape(self.n_sublattices)
+        sia_uvec = np.asarray(sia_uvec, dtype=float).reshape(self.n_sublattices, 3)
+
+        # normalize u vectors (avoid silently wrong inputs)
+        norms = np.linalg.norm(sia_uvec, axis=1)
+        if np.any(norms == 0):
+            raise ValueError("sia_uvec contains a zero vector")
+        sia_uvec = sia_uvec / norms[:, None]
+
+        self.sia_k_mev = sia_k_mev
+        self.sia_uvec = sia_uvec
+
+        self._interactions_input = list(interactions)
+
+        # Build assembled J_ij(R) dictionaries (including optional symmetrization and SIA injection)
+        self._j_dict_no_sia = self._assemble_j_dict(include_sia=False)
+        self._j_dict_with_sia = self._assemble_j_dict(include_sia=True)
+
+    def _r_key(self, r_vec_microns: np.ndarray) -> Tuple[float, float, float]:
+        r = np.asarray(r_vec_microns, dtype=float).reshape(3,)
+        r_rounded = np.round(r, decimals=self.r_round_decimals)
+        return (float(r_rounded[0]), float(r_rounded[1]), float(r_rounded[2]))
+
+    def _j_matrix_from_term(self, term: interaction_term) -> np.ndarray:
+        if term.j_matrix_mev is not None:
+            return np.array(term.j_matrix_mev, dtype=float, copy=True)
+
+        j_iso = float(term.j_iso_mev)
+        j_ani = np.array(term.j_ani_mev, dtype=float, copy=False)
+        d_vec = np.array(term.d_vec_mev, dtype=float, copy=False)
+        return j_iso * np.eye(3) + j_ani + _dmi_matrix_from_d_vec(d_vec)
+
+    def _assemble_j_dict(self, *, include_sia: bool) -> Dict[Tuple[int, int, Tuple[float, float, float]], np.ndarray]:
+        j_dict: Dict[Tuple[int, int, Tuple[float, float, float]], np.ndarray] = {}
+
+        def add_term(i: int, j: int, r_vec: np.ndarray, j_mat: np.ndarray) -> None:
+            r_key = self._r_key(r_vec)
+            key = (int(i), int(j), r_key)
+            if key in j_dict:
+                j_dict[key] = j_dict[key] + j_mat
+            else:
+                j_dict[key] = np.array(j_mat, dtype=float, copy=True)
+
+        # Add TB-style interactions
+        for term in self._interactions_input:
+            j_mat = self._j_matrix_from_term(term)
+            add_term(term.i, term.j, term.r_vec_microns, j_mat)
+
+            if self.symmetrize_pairs:
+                # Enforce J_{ji}(-R) = J_{ij}(R)^T so that s_j^T J_{ji} s_i matches pair energy structure.
+                add_term(term.j, term.i, -term.r_vec_microns, j_mat.T)
+
+        # Inject SIA into i=j, R=0
+        if include_sia:
+            r_zero = np.zeros(3, dtype=float)
+            for i in range(self.n_sublattices):
+                k_i = float(self.sia_k_mev[i])
+                if k_i == 0.0:
+                    continue
+                u_i = self.sia_uvec[i]
+                j_on_site = 2.0 * k_i * np.outer(u_i, u_i)
+                add_term(i, i, r_zero, j_on_site)
+
+        return j_dict
+
+    @property
+    def j_dict_no_sia(self) -> Dict[Tuple[int, int, Tuple[float, float, float]], np.ndarray]:
+        return dict(self._j_dict_no_sia)
+
+    @property
+    def j_dict_with_sia(self) -> Dict[Tuple[int, int, Tuple[float, float, float]], np.ndarray]:
+        return dict(self._j_dict_with_sia)
+
+    @staticmethod
+    def _symmetric_part(j_mat: np.ndarray) -> np.ndarray:
+        return 0.5 * (j_mat + j_mat.T)
+
+    @staticmethod
+    def _antisymmetric_part(j_mat: np.ndarray) -> np.ndarray:
+        return 0.5 * (j_mat - j_mat.T)
+
+    @staticmethod
+    def _d_vec_from_antisymmetric(j_antisym: np.ndarray) -> np.ndarray:
+        """
+        For the Eq.(B2) antisymmetric structure:
+          j_antisym =
+            [[ 0,   D^z, -D^y],
+             [-D^z, 0,    D^x],
+             [ D^y, -D^x, 0  ]]
+        Therefore:
+          D^x = j[1,2], D^y = j[2,0], D^z = j[0,1].
+        """
+        return np.array([j_antisym[1, 2], j_antisym[2, 0], j_antisym[0, 1]], dtype=float)
+
+    def get_coarse_grained_terms(self) -> Dict[str, np.ndarray]:
+        """
+        Returns a dict with:
+          - "a_exchange_tensor": shape (3, 3, 3, 3)
+                a_exchange_tensor[alpha, beta, a_spin, b_spin]
+            such that (micromagnetic gradient part)
+                w_ex_grad = sum_{alpha,beta,a,b} A[alpha,beta,a,b] * (∂_alpha m)_a * (∂_beta m)_b
+
+          - "d_tensor": shape (3, 3)
+                d_tensor[alpha, beta]
+            such that (Lifshitz/invariant form)
+                w_dmi = sum_{alpha,beta} D[alpha,beta] * (m x ∂_alpha m)_beta
+
+          - "kappa_tensor": shape (3, 3)
+            such that anisotropy energy density is
+                w_aniso = m^T kappa_tensor m
+
+        SIA contributes only to kappa_tensor (since TB2J provides no i=j exchange terms).
+        """
+        vol = self.primitive_cell_volume_microns3
+
+        # Exchange stiffness from symmetric part of J over non-on-site bonds
+        # a[alpha,beta] (spin-space matrix) = (1/(4V)) sum R_alpha R_beta * J_sym
+        a_exchange_tensor = np.zeros((3, 3, 3, 3), dtype=float)
+
+        # DMI tensor from antisymmetric part over non-on-site bonds
+        # D[alpha,beta] = -(1/(2V)) sum R_alpha * D_vec_beta
+        d_tensor = np.zeros((3, 3), dtype=float)
+
+        for (i, j, r_key), j_mat in self._j_dict_no_sia.items():
+            # r_key corresponds to the r_vec_microns (rounded)
+            # For non-on-site terms, i!=j by TB2J construction, but we keep the filter robust.
+            r_vec = np.array(r_key, dtype=float)
+
+            if i == j:
+                continue
+            # Skip the (rare) zero displacement bonds if present
+            if np.allclose(r_vec, 0.0):
+                continue
+
+            j_sym = self._symmetric_part(j_mat)
+            j_antisym = self._antisymmetric_part(j_mat)
+            d_vec = self._d_vec_from_antisymmetric(j_antisym)
+
+            # accumulate exchange
+            for alpha in range(3):
+                for beta in range(3):
+                    a_exchange_tensor[alpha, beta, :, :] += (r_vec[alpha] * r_vec[beta]) * j_sym
+
+            # accumulate dmi
+            for alpha in range(3):
+                d_tensor[alpha, :] += r_vec[alpha] * d_vec
+
+        a_exchange_tensor *= 1.0 / (4.0 * vol)
+        d_tensor *= -1.0 / (2.0 * vol)
+
+        # Anisotropy tensor from SIA:
+        # w_aniso = -(1/V) sum_i k_i (u_i·m)^2 = m^T [-(1/V) sum_i k_i u_i u_i^T] m
+        kappa_tensor = np.zeros((3, 3), dtype=float)
+        for i in range(self.n_sublattices):
+            k_i = float(self.sia_k_mev[i])
+            if k_i == 0.0:
+                continue
+            u_i = self.sia_uvec[i]
+            kappa_tensor += k_i * np.outer(u_i, u_i)
+        kappa_tensor *= -1.0 / vol
+
+        return {
+            "a_exchange_tensor": a_exchange_tensor,
+            "d_tensor": d_tensor,
+            "kappa_tensor": kappa_tensor,
+        }
+
 class HeisenbergModelPES:
     """
     Class representing a Heisenberg model potential energy surface (PES).
-    Consistent with: https://arxiv.org/pdf/2009.01910.pdf
+    Consistent with TB2J
     """
 
     def __init__(self, j_ex_mats, k_anis, uvecs_anis, h_vec, num_spin, nspindim=3):

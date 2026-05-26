@@ -227,7 +227,6 @@ class SpinDisplaceBondDirectionProjected:
     def solve_constrained_least_squares(self):
         """_summary_
         """
-        # Try: Tikhonov or Lasso
         self.z0 = self.q_p.T.dot(self.datavec)
         self.z = sp.sparse.linalg.lsqr(self.r_p, self.z0)[0]
         self.y = np.vstack((np.zeros([self.rank_c, 1]), np.transpose([self.z])))

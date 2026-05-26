@@ -5,7 +5,7 @@ This package provides tools for analyzing spin-lattice interactions using Wannie
 ## Features
 
 `spin_pso`
-* Perform particle swarm optimization (PSO) and gradient-based PSO (GCPSO) for spin-lattice models.
+* Perform particle swarm optimization (PSO) and gradient-based PSO (GCPSO) for magnetic structures.
 
 `magn_force_thm`
 * Generate Wannier90 input files using orbital-like projections of valence shell.

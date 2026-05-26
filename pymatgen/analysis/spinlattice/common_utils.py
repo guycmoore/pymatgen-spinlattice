@@ -5,9 +5,12 @@ import os
 import numpy as np
 import numpy.linalg as npla
 import scipy as sp
+import scipy.linalg as spla
+import scipy.sparse.linalg as spspla
 from scipy import linalg
 from scipy import sparse
 from scipy.sparse import csr_matrix, coo_matrix
+import sparseqr
 import random
 
 from pymatgen.core import Structure, Lattice, Element
@@ -25,6 +28,69 @@ __maintainer__ = "Guy C. Moore"
 __email__ = "gmoore@lbl.gov"
 __status__ = "Development"
 __date__ = "March 2021"
+
+#############################################
+## Custom linear algebra routines
+#############################################
+
+def setup_constrained_least_squares(a_mat, c_mat, sparseqr):
+    q_c, r_c, p_c, rank_c = sparseqr.qr(c_mat.conj().T)
+    
+    # make them sliceable
+    if sparse.isspmatrix(q_c):
+        q_c = q_c.tocsc()   # efficient for q_c[:, ...]
+    if sparse.isspmatrix(r_c):
+        r_c = r_c.tocsr()   # fine for leading block extraction
+
+    return q_c, r_c, p_c, rank_c
+
+def solve_constrained_least_squares(
+        a_mat, b_vec, c_mat, d_vec,
+        q_c, r_c, p_c, rank_c,
+        feasibility_tol=1e-10):
+
+    b_vec = np.asarray(b_vec).reshape(-1)
+    d_vec = np.asarray(d_vec).reshape(-1)
+
+    if sparse.isspmatrix_coo(r_c):
+        r_c = r_c.tocsr()
+
+    d_perm = d_vec[p_c]
+
+    # constrained part: solve r11^H y1 = d_perm[:rank_c]
+    if rank_c == 0:
+        x0 = np.zeros(a_mat.shape[1], dtype=b_vec.dtype)
+        q2 = q_c
+    else:
+        if d_perm.size > rank_c and np.linalg.norm(d_perm[rank_c:]) > feasibility_tol:
+            raise ValueError("infeasible constraints (d_vec not in range(c_mat))")
+
+        r11 = r_c[:rank_c, :rank_c].toarray()
+        y1 = spla.solve_triangular(r11.conj().T, d_perm[:rank_c], lower=True)
+
+        q1 = q_c[:, :rank_c]
+        q2 = q_c[:, rank_c:]
+        x0 = q1 @ y1
+
+    rhs = b_vec - (a_mat @ x0)
+
+    # reduced LS without forming u2 = a_mat @ q2
+    m = a_mat.shape[0]
+    k = q2.shape[1]
+
+    def matvec(z):
+        return a_mat @ (q2 @ z)
+
+    def rmatvec(w):
+        return q2.conj().T @ (a_mat.conj().T @ w)
+
+    op = spspla.LinearOperator((m, k), matvec=matvec, rmatvec=rmatvec, dtype=rhs.dtype)
+    y2 = spspla.lsmr(op, rhs)[0]
+
+    vecsymm = x0 + q2 @ y2
+    return vecsymm
+
+#############################################
 
 def get_random_spins(num_spin, spin_magnitudes=[], nspindim=3):
     """
