@@ -55,7 +55,7 @@ no_strict_optional = true
 
 [tool.coverage.run]
 branch = true
-include = ["pymatgen/*"]
+include = ["pymatgen/*", "pymatgen/analysis/spinlattice/*"]
 parallel = true
 
 [tool.coverage.paths]
