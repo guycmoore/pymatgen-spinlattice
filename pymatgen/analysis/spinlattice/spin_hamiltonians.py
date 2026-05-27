@@ -99,7 +99,7 @@ class interaction_term:
             object.__setattr__(self, "d_vec_mev", _as_vec3(self.d_vec_mev, name="d_vec_mev"))
 
 
-class generalized_hamiltonian_sia_coarse_grainer:
+class generalized_hamiltonian_coarse_grainer:
     """
     Generalized Hamiltonian:
         H = -(1/2) * sum_{i,j, R} s_i^T J_{ij}(R) s_j
@@ -238,78 +238,93 @@ class generalized_hamiltonian_sia_coarse_grainer:
         """
         return np.array([j_antisym[1, 2], j_antisym[2, 0], j_antisym[0, 1]], dtype=float)
 
-    def get_coarse_grained_terms(self) -> Dict[str, np.ndarray]:
+    def get_coarse_grained_terms(
+        self,
+    ) -> Dict[str, np.ndarray]:
         """
-        Returns a dict with:
-          - "a_exchange_tensor": shape (3, 3, 3, 3)
-                a_exchange_tensor[alpha, beta, a_spin, b_spin]
-            such that (micromagnetic gradient part)
-                w_ex_grad = sum_{alpha,beta,a,b} A[alpha,beta,a,b] * (∂_alpha m)_a * (∂_beta m)_b
+        Site-resolved continuum kernels matching your LaTeX notes:
 
-          - "d_tensor": shape (3, 3)
-                d_tensor[alpha, beta]
-            such that (Lifshitz/invariant form)
-                w_dmi = sum_{alpha,beta} D[alpha,beta] * (m x ∂_alpha m)_beta
+        For symmetric exchange:
+        - A_exchange_tensor_site[i,j,a,b] corresponds to A_{ij}^{ab}
+            (no spatial-gradient indices)
 
-          - "kappa_tensor": shape (3, 3)
-            such that anisotropy energy density is
-                w_aniso = m^T kappa_tensor m
+        - kappa_exchange_tensor_site[i,j,mu,nu,a,b] corresponds to
+            kappa_{ij}^{ab;mu nu} multiplying (∂_mu φ_i^a)(∂_nu φ_j^b)
 
-        SIA contributes only to kappa_tensor (since TB2J provides no i=j exchange terms).
+        For SIA:
+        - kappa_anisotropy_tensor_site[i,a,b] corresponds to single-ion
+            anisotropy quadratic form for sublattice i.
+
+        Note:
+        Your current "single order parameter" method collapses i,j and therefore
+        cannot produce these site-resolved tensors.
         """
         vol = self.primitive_cell_volume_microns3
+        n = self.n_sublattices
 
-        # Exchange stiffness from symmetric part of J over non-on-site bonds
-        # a[alpha,beta] (spin-space matrix) = (1/(4V)) sum R_alpha R_beta * J_sym
-        a_exchange_tensor = np.zeros((3, 3, 3, 3), dtype=float)
+        # exchange (mean-field)
+        A_site = np.zeros((n, n, 3, 3), dtype=float)
 
-        # DMI tensor from antisymmetric part over non-on-site bonds
-        # D[alpha,beta] = -(1/(2V)) sum R_alpha * D_vec_beta
-        d_tensor = np.zeros((3, 3), dtype=float)
+        # SIA anisotropy tensor per site
+        A_onsite = np.zeros((n, 3, 3), dtype=float)
 
+        # exchange gradient kernel
+        kappa_site = np.zeros((n, n, 3, 3, 3, 3), dtype=float)
+
+        # DMI
+        D_site = np.zeros((n, n, 3, 3), dtype=float)  # (i,j, alpha_spatial, beta_spin)
+
+        # -------- exchange-only part (no SIA injection) --------
         for (i, j, r_key), j_mat in self._j_dict_no_sia.items():
-            # r_key corresponds to the r_vec_microns (rounded)
-            # For non-on-site terms, i!=j by TB2J construction, but we keep the filter robust.
             r_vec = np.array(r_key, dtype=float)
 
-            if i == j:
-                continue
-            # Skip the (rare) zero displacement bonds if present
-            if np.allclose(r_vec, 0.0):
-                continue
+            # if i == j and np.allclose(r_vec, 0.0):
+            #     continue
 
-            j_sym = self._symmetric_part(j_mat)
-            j_antisym = self._antisymmetric_part(j_mat)
-            d_vec = self._d_vec_from_antisymmetric(j_antisym)
+            j_sym = self._symmetric_part(j_mat)          # (3,3) spin-space
+            j_antisym = self._antisymmetric_part(j_mat)  # (3,3) spin-space
 
-            # accumulate exchange
-            for alpha in range(3):
-                for beta in range(3):
-                    a_exchange_tensor[alpha, beta, :, :] += (r_vec[alpha] * r_vec[beta]) * j_sym
+            d_vec = self._d_vec_from_antisymmetric(j_antisym)  # (3,) = (Dx,Dy,Dz)
 
-            # accumulate dmi
-            for alpha in range(3):
-                d_tensor[alpha, :] += r_vec[alpha] * d_vec
+            # Constant A_{ij}^{ab} term:
+            A_site[i, j, :, :] += j_sym
 
-        a_exchange_tensor *= 1.0 / (4.0 * vol)
-        d_tensor *= -1.0 / (2.0 * vol)
+            # Gradient kernel kappa_{ij}^{ab;mu nu}:
+            for mu in range(3):
+                for nu in range(3):
+                    kappa_site[i, j, mu, nu, :, :] += (r_vec[mu] * r_vec[nu]) * j_sym
+                    # kappa_site[i, j, mu, nu, :, :] += np.abs(r_vec[mu] * r_vec[nu]) * j_sym
 
-        # Anisotropy tensor from SIA:
-        # w_aniso = -(1/V) sum_i k_i (u_i·m)^2 = m^T [-(1/V) sum_i k_i u_i u_i^T] m
-        kappa_tensor = np.zeros((3, 3), dtype=float)
-        for i in range(self.n_sublattices):
+            # DMI (kept consistent with your existing extraction)
+            for mu in range(3):
+                D_site[i, j, mu, :] += r_vec[mu] * d_vec
+
+        # CHECKME
+        # Normalize
+        kappa_site *= 1.0 / (4.0 * vol)
+        D_site *= -1.0 / (2.0 * vol)
+        A_site *= 1.0 / (2.0 * vol)
+
+        # -------- SIA (anisotropy) part, site-resolved --------
+        for i in range(n):
             k_i = float(self.sia_k_mev[i])
             if k_i == 0.0:
                 continue
             u_i = self.sia_uvec[i]
-            kappa_tensor += k_i * np.outer(u_i, u_i)
-        kappa_tensor *= -1.0 / vol
+            A_onsite[i, :, :] = -(k_i / vol) * np.outer(u_i, u_i)
 
-        return {
-            "a_exchange_tensor": a_exchange_tensor,
-            "d_tensor": d_tensor,
-            "kappa_tensor": kappa_tensor,
+        # Normalize
+        A_onsite *= 1.0 / (2.0 * vol)
+
+        out = {
+            "a_exchange_tensor": A_site,
+            "a_onsite_tensor": A_onsite,
+            "D_tensor": D_site,
+            "kappa_tensor": kappa_site,
         }
+        return out
+
+##
 
 class HeisenbergModelPES:
     """
