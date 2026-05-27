@@ -8,6 +8,12 @@ import spherical
 from scipy.spatial.transform import Rotation
 
 
+def frac_to_cart_rotation(rot_frac, lattice):
+    l_mat = lattice.matrix.T
+    l_inv = np.linalg.inv(l_mat)
+    return l_mat @ rot_frac @ l_inv
+
+
 # CHECKME: Duplicate in common_utils
 def get_rot_mat_3d(axis, theta):
     """

@@ -92,6 +92,11 @@ def solve_constrained_least_squares(
 
 #############################################
 
+def pbc_diff_frac(a, b):
+    d = np.array(a) - np.array(b)
+    d -= np.round(d)
+    return d
+
 def get_random_spins(num_spin, spin_magnitudes=[], nspindim=3):
     """
     Generate random spin configurations.
