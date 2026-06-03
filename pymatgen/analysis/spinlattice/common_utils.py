@@ -33,6 +33,15 @@ __date__ = "March 2021"
 ## Custom linear algebra routines
 #############################################
 
+def mat_to_vec_f(a):
+    """vec_F(A): flatten a 2D array in Fortran order."""
+    return np.asarray(a).reshape(-1, order="F")
+
+def vec_to_mat_f(v, shape):
+    """inverse of vec_F: reshape vector to 2D/ND with Fortran order."""
+    return np.asarray(v).reshape(shape, order="F")
+
+
 def setup_constrained_least_squares(a_mat, c_mat, sparseqr):
     q_c, r_c, p_c, rank_c = sparseqr.qr(c_mat.conj().T)
     

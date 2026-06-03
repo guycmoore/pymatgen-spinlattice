@@ -102,16 +102,6 @@ def pair_index_f(m1, m2, n_orb):
     return int(m1 + m2 * n_orb)
 
 
-def mat_to_vec_f(a):
-    """vec_F(A): flatten a 2D array in Fortran order."""
-    return np.asarray(a).reshape(-1, order="F")
-
-
-def vec_to_mat_f(v, shape):
-    """inverse of vec_F: reshape vector to 2D/ND with Fortran order."""
-    return np.asarray(v).reshape(shape, order="F")
-
-
 def rank4_to_pairmat_f(j4):
     """
     Map rank-4 J[m1,m2,m3,m4] to pair-matrix J[(m1,m2),(m3,m4)]
