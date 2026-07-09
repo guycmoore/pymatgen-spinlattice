@@ -81,37 +81,47 @@ def build_multipole_transform_matrix(
 # Spin density projection
 # ----------------------------
 def project_spin_density_to_multipole(
-    sz_mat_plot: np.ndarray,
+    s0_blocks: np.ndarray,
     num_orb: List[int],
     mu_cache: Dict[KQ, np.ndarray],
-    pindx: Optional[List[int]] = None,
 ):
     """
-    Project on-site sz blocks onto multipole basis.
+    Project on-site spin density blocks onto the multipole basis.
 
-    Mirrors notebook behavior:
-      sz_std = sz_w90[np.ix_(pindx, pindx)] if pindx is given.
+    Parameters
+    ----------
+    s0_blocks : np.ndarray
+        On-site spin density blocks in the standard ordering, shape
+        (num_site, max_orb, max_orb, 3), where the last axis indexes the
+        Cartesian spin components (x, y, z). For example,
+        ``s0_blocks[site_i, :, :, 2]`` is ``sz_std`` for that site.
+    num_orb : List[int]
+        Number of orbitals per site.
+    mu_cache : Dict[KQ, np.ndarray]
+        Multipole basis matrices keyed by (k, q).
+
+    Returns
+    -------
+    s_multipole : Dict[int, Dict[KQ, np.ndarray]]
+        For each site and each (k, q), a length-3 array giving the projection
+        of the (x, y, z) spin components onto that multipole.
     """
     num_site = len(num_orb)
-    offsets = np.cumsum([0] + num_orb[:-1])
 
-    sz_multipole: Dict[int, Dict[KQ, float]] = {}
+    s_multipole: Dict[int, Dict[KQ, np.ndarray]] = {}
 
     for site_i in range(num_site):
-        s_slice = slice(offsets[site_i], offsets[site_i] + num_orb[site_i])
-        sz_w90 = np.real(sz_mat_plot[s_slice, s_slice])
+        n = num_orb[site_i]
 
-        if pindx is not None:
-            sz_std = sz_w90[np.ix_(pindx, pindx)]
-        else:
-            sz_std = sz_w90
-
-        sz_multipole[site_i] = {}
+        s_multipole[site_i] = {}
         for (k, q), mu_mat in mu_cache.items():
-            sz_kq = np.real(np.trace(mu_mat @ sz_std))
-            sz_multipole[site_i][(k, q)] = float(sz_kq)
+            proj = np.empty(3, dtype=float)
+            for comp in range(3):
+                s_std = s0_blocks[site_i, :n, :n, comp]
+                proj[comp] = float(np.real(np.trace(mu_mat @ s_std)))
+            s_multipole[site_i][(k, q)] = proj
 
-    return sz_multipole
+    return s_multipole
 
 
 # ----------------------------
@@ -180,20 +190,32 @@ def apply_sign_correction(
         jex_multipole_signed[key] = {}
 
         for (k_i, q_i, k_j, q_j), jval in mp_data.items():
-            if use_monopole_only:
-                sz_i_kq = sz_multipole[site_i][(0, 0)]
-                sz_j_kq = sz_multipole[site_j][(0, 0)]
-            else:
-                sz_i_kq = sz_multipole[site_i][(k_i, q_i)]
-                sz_j_kq = sz_multipole[site_j][(k_j, q_j)]
 
-            product = sz_i_kq * sz_j_kq
-            if np.abs(product) > zero_tol:
-                sign_factor = np.sign(product)
-            else:
-                sign_factor = 0.0
+            # if use_monopole_only:
+            #     sz_i_kq = sz_multipole[site_i][(0, 0)]
+            #     sz_j_kq = sz_multipole[site_j][(0, 0)]
+            # else:
+            #     sz_i_kq = sz_multipole[site_i][(k_i, q_i)]
+            #     sz_j_kq = sz_multipole[site_j][(k_j, q_j)]
 
-            jex_multipole_signed[key][(k_i, q_i, k_j, q_j)] = float(jval * sign_factor)
+            # product = sz_i_kq * sz_j_kq
+            # if np.abs(product) > zero_tol:
+            #     sign_factor = np.sign(product)
+            # else:
+            #     sign_factor = 0.0
+
+            # jex_multipole_signed[key][(k_i, q_i, k_j, q_j)] = float(jval * sign_factor)
+
+            ##
+
+            # HACK
+            sz_i_kq = sz_multipole[site_i][(k_i, q_i)]
+            sz_j_kq = sz_multipole[site_j][(k_j, q_j)]
+            sfactor = sz_i_kq * sz_j_kq
+            if abs(sfactor) < 1.0e-12:
+                jex_multipole_signed[key][(k_i, q_i, k_j, q_j)] = float(0.0 * jval)
+            else:
+                jex_multipole_signed[key][(k_i, q_i, k_j, q_j)] = float(jval / sfactor)
 
     return jex_multipole_signed
 
@@ -288,6 +310,7 @@ def multipole_to_orbital(
     mu_idx: Dict[KQ, int],
     n_orb: int,
     imag_tol: float = 1e-8,
+    verbosity: int = 1,
 ):
     """
     Convert all multipole exchange data to orbital basis (standard ordering).
@@ -303,9 +326,10 @@ def multipole_to_orbital(
         max_imag = np.max(np.abs(np.imag(j_orb_mat)))
         max_imag_by_key[key] = float(max_imag)
 
-        if max_imag > imag_tol:
-            # Keep notebook behavior: only warn, no correction beyond real part cast below.
-            print(f"Warning: pair {key} has max imaginary part {max_imag:.2e} in orbital exchange")
+        if verbosity > 0:
+            if max_imag > imag_tol:
+                # Keep notebook behavior: only warn, no correction beyond real part cast below.
+                print(f"Warning: pair {key} has max imaginary part {max_imag:.2e} in orbital exchange")
 
         j_orb_mat = np.real(j_orb_mat)
 
