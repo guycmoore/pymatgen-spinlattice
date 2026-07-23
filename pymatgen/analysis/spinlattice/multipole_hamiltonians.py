@@ -133,6 +133,7 @@ def load_multipole_exchange(
     r_cutoff: float,
     l: int,
     unit_scale: float = 1.0e3,
+    use_onsite: bool = True,
 ):
     """
     Parse spinio_mp.Jiso_orb_full into working multipole dict with cutoff.
@@ -153,7 +154,16 @@ def load_multipole_exchange(
         site_i, site_j = key[1], key[2]
         vec, distance = dist_dict_mp[key]
 
-        if distance < r_cutoff and distance > 0.0:
+        load_interaction = False
+        if distance < r_cutoff:
+            load_interaction = True
+            if distance == 0.0:
+                if use_onsite:
+                    load_interaction = True
+                else:
+                    load_interaction = False
+
+        if load_interaction:
             r_vectors_mp.append(vec.copy())
             r_to_idx_mp[tuple(r)] = idx
 
@@ -174,14 +184,14 @@ def load_multipole_exchange(
 def apply_sign_correction(
     jex_multipole: MultipoleHamiltonian,
     sz_multipole: Dict[int, Dict[KQ, float]],
-    use_monopole_only: bool = True,
+    normalized_spins: bool = False,
     zero_tol: float = 1e-12,
 ):
     """
     Apply sign correction in multipole basis.
 
     Mirrors notebook default behavior:
-      - if use_monopole_only=True, uses (0,0) for all channels.
+      - if normalized_spins=True ....
     """
     jex_multipole_signed: MultipoleHamiltonian = {}
 
@@ -190,6 +200,23 @@ def apply_sign_correction(
         jex_multipole_signed[key] = {}
 
         for (k_i, q_i, k_j, q_j), jval in mp_data.items():
+
+            sz_i_kq = sz_multipole[site_i][(k_i, q_i)]
+            sz_j_kq = sz_multipole[site_j][(k_j, q_j)]
+
+            sprod = sz_i_kq * sz_j_kq
+
+            if abs(sprod) < zero_tol:
+                sfactor = 0.0
+            else:
+                if normalized_spins:
+                    sfactor = 1.0 / np.sign(sprod)
+                else:
+                    sfactor = 1.0 / (sprod)
+
+            jex_multipole_signed[key][(k_i, q_i, k_j, q_j)] = float(jval * sfactor)
+
+            ##
 
             # if use_monopole_only:
             #     sz_i_kq = sz_multipole[site_i][(0, 0)]
@@ -205,17 +232,6 @@ def apply_sign_correction(
             #     sign_factor = 0.0
 
             # jex_multipole_signed[key][(k_i, q_i, k_j, q_j)] = float(jval * sign_factor)
-
-            ##
-
-            # HACK
-            sz_i_kq = sz_multipole[site_i][(k_i, q_i)]
-            sz_j_kq = sz_multipole[site_j][(k_j, q_j)]
-            sfactor = sz_i_kq * sz_j_kq
-            if abs(sfactor) < 1.0e-12:
-                jex_multipole_signed[key][(k_i, q_i, k_j, q_j)] = float(0.0 * jval)
-            else:
-                jex_multipole_signed[key][(k_i, q_i, k_j, q_j)] = float(jval / sfactor)
 
     return jex_multipole_signed
 
