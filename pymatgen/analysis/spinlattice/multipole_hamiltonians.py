@@ -118,7 +118,7 @@ def project_spin_density_to_multipole(
             proj = np.empty(3, dtype=float)
             for comp in range(3):
                 s_std = s0_blocks[site_i, :n, :n, comp]
-                proj[comp] = float(np.real(np.trace(mu_mat @ s_std)))
+                proj[comp] = float(np.real(np.trace(mu_mat.conj().T @ s_std)))
             s_multipole[site_i][(k, q)] = proj
 
     return s_multipole
