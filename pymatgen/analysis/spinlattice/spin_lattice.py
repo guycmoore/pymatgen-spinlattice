@@ -20,8 +20,8 @@ from pymatgen.io.cif import CifWriter
 
 from TB2J.io_exchange import SpinIO
 
-from spin_hamiltonians import *
-from common_utils import *
+from pymatgen.analysis.spinlattice.spin_hamiltonians import *
+from pymatgen.analysis.spinlattice.common_utils import *
 
 __author__ = "Guy C. Moore"
 __version__ = "0.0"

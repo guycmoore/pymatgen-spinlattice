@@ -10,8 +10,8 @@ import random
 
 from pymatgen.core import Structure
 
-from common_utils import *
-from spin_hamiltonians import *
+from pymatgen.analysis.spinlattice.common_utils import *
+from pymatgen.analysis.spinlattice.spin_hamiltonians import *
 
 __author__ = "Guy C. Moore"
 __version__ = "0.0"
