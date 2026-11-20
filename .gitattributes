@@ -1,0 +1,2 @@
+# Strip notebook outputs during git staging/commit while preserving outputs locally
+*.ipynb filter=strip-notebook-output
