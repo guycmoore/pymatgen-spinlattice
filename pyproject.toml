@@ -21,7 +21,7 @@ dependencies = [
 description = "Pymatgen extension for spin lattice analysis and modeling"
 dynamic = ["version"]
 keywords = ["dft", "monte carlo", "particle swarm optimization", "atomistic spin dynamics", "magnetism"]
-# license = { text = "" }
+license = { file = "LICENSE" }
 name = "pymatgen-spinlattice"
 readme = "README.md"
 requires-python = '>=3.7'
@@ -37,9 +37,8 @@ tests = []
 readme = { file = ["README.md"] }
 
 [project.urls]
-# documentation = "https://...."
-# homepage = ""
-# repository = ""
+homepage = "https://github.com/guycmoore/pymatgen-spinlattice"
+repository = "https://github.com/guycmoore/pymatgen-spinlattice"
 
 [tool.setuptools.packages.find]
 # exclude = ["tests"]
